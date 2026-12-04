@@ -1,0 +1,6 @@
+# Bibliothèques du TP — toutes disponibles sur PyPI, aucune dépendance réseau au runtime.
+numpy>=1.26
+pandas>=2.0
+matplotlib>=3.8
+scikit-learn>=1.4      # root_mean_squared_error et Pipeline
+jupyterlab>=4.0

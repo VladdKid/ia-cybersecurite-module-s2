@@ -1,0 +1,10 @@
+DBSCAN(eps=0.2) sur PCA-2 : clusters=9  bruit=38.7%
+DBSCAN(eps=0.35) sur PCA-2 : clusters=5  bruit=22.4%
+DBSCAN(eps=0.6) sur PCA-2 : clusters=6  bruit=13.2%
+DBSCAN(eps=1.0) sur PCA-2 : clusters=3  bruit=3.2%
+var cum PCA: [0.619 0.759 0.838 0.871 0.888 0.903]
+
+camera-1: seuil=4.50 FPR=0.48% TPR=98.3% vote7: déclenche à 46, délai 2138 ms
+    mirai-ack       seuil brut 100.0%   vote  93.3%  err   100.62 vs 0.64
+    mirai-syn       seuil brut  96.7%   vote  76.7%  err    40.61 vs 0.64
+    IsolationForest : FPR=2.38% TPR=100.0%

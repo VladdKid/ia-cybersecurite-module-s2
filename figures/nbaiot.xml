@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/YFwBlDvNFi7fKqgQe6RQVF63HWU</id>
+  <title>arXiv Query: search_query=&amp;id_list=1805.03409&amp;start=0&amp;max_results=10</title>
+  <updated>2026-12-04T17:00:09Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=&amp;start=0&amp;max_results=10&amp;id_list=1805.03409" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>10</opensearch:itemsPerPage>
+  <opensearch:totalResults>1</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/1805.03409v1</id>
+    <title>N-BaIoT: Network-based Detection of IoT Botnet Attacks Using Deep Autoencoders</title>
+    <updated>2018-05-09T08:26:40Z</updated>
+    <link href="https://arxiv.org/abs/1805.03409v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1805.03409v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The proliferation of IoT devices which can be more easily compromised than desktop computers has led to an increase in the occurrence of IoT based botnet attacks. In order to mitigate this new threat there is a need to develop new methods for detecting attacks launched from compromised IoT devices and differentiate between hour and millisecond long IoTbased attacks. In this paper we propose and empirically evaluate a novel network based anomaly detection method which extracts behavior snapshots of the network and uses deep autoencoders to detect anomalous network traffic emanating from compromised IoT devices. To evaluate our method, we infected nine commercial IoT devices in our lab with two of the most widely known IoT based botnets, Mirai and BASHLITE. Our evaluation results demonstrated our proposed method's ability to accurately and instantly detect the attacks as they were being launched from the compromised IoT devices which were part of a botnet.</summary>
+    <category term="cs.CR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2018-05-09T08:26:40Z</published>
+    <arxiv:comment>Accepted for publication in July September issue of IEEE Pervasive Computing</arxiv:comment>
+    <arxiv:primary_category term="cs.CR"/>
+    <author>
+      <name>Yair Meidan</name>
+    </author>
+    <author>
+      <name>Michael Bohadana</name>
+    </author>
+    <author>
+      <name>Yael Mathov</name>
+    </author>
+    <author>
+      <name>Yisroel Mirsky</name>
+    </author>
+    <author>
+      <name>Dominik Breitenbacher</name>
+    </author>
+    <author>
+      <name>Asaf Shabtai</name>
+    </author>
+    <author>
+      <name>Yuval Elovici</name>
+    </author>
+    <arxiv:doi>10.1109/MPRV.2018.03367731</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1109/MPRV.2018.03367731" title="doi"/>
+  </entry>
+</feed>
