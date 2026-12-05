@@ -28,10 +28,10 @@ DOSSIER_DATA = RACINE / "data"
 LIGNES_PAR_APPAREIL = 3000
 FRACTION_ALERTE_BENIGNE = 0.004  # pics légitimes rares -> faux positifs inévitables
 
-# 5 fenêtres de temps, comme dans l'article (100 ms, 500 ms, 1,5 s, 10 s, 60 s)
+# 5 fenêtres de temps, comme dans Meidan et al., arXiv:1805.03409 (100 ms, 500 ms, 1,5 s, 10 s, 60 s)
 FENETRES = [("100ms", 0.1), ("500ms", 0.5), ("1s5", 1.5), ("10s", 10.0), ("60s", 60.0)]
 
-# 23 statistiques, regroupées dans les 4 familles du tableau 2 de l'article.
+# 23 statistiques, regroupées dans les 4 familles du tableau 2 de Meidan et al. (arXiv:1805.03409).
 FAMILLES = {
     "taille des paquets": [
         "entrant_taille_moy", "entrant_taille_var",
@@ -70,7 +70,7 @@ APPAREILS = [
     ("hub-usb-bureau", "hub-usb"),
 ]
 
-# --- attaques du scénario (mêmes noms que l'article) -------------------------
+# --- attaques du scénario (mêmes noms que dans Meidan et al.) -------------------------
 # Facteurs MULTIPLICATIFS appliqués au profil normal de l'appareil : une DDoS
 # n'a pas le même ordre de grandeur sur une caméra que sur un capteur.
 ATTAQUES = {

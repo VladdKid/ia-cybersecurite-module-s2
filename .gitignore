@@ -5,3 +5,8 @@ __pycache__/
 *.tmp
 .qoder-office-pptx-locks/
 tp/sorties/
+
+# Sources locales de vrification (non distribues)
+figures/dnstun.pdf
+figures/dnstun.txt
+figures/_old_nbaiot/

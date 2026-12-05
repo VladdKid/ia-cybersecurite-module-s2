@@ -57,11 +57,11 @@ print("aide aux exercices à trous activée")
 | `data/debit.csv` | 6 variables + un débit en Mb/h | partie 1 (régression) |
 | `data/verite_test.csv` | les **étiquettes** de la part de test | partie 3, à la fin seulement |
 
-`part` vaut `DStrn` (apprentissage), `DSopt` (réglages) ou `DStest` (évaluation) :
-c'est la découpe chronologique de l'article que nous analysons en cours
-(N-BaIoT, Meidan et al., 2018, arXiv:1805.03409). Les données sont **simulées** en
-local par `generer_donnees.py`, sur le même modèle : format, familles de variables,
-rafales d'attaque en fin de série. Elles ne remplacent pas le jeu réel.
+`part` vaut `DStrn` (apprentissage), `DSopt` (réglages) ou `DStest` (évaluation) : c'est la
+découpe chronologique des jeux de flux IoT de la littérature (Meidan et al., 2018,
+arXiv:1805.03409), qui sert de format au jeu simulé. Les données sont **simulées** en local
+par `generer_donnees.py` : mêmes familles de variables, rafales d'attaque en fin de série.
+Elles ne remplacent pas une capture réelle.
 """),
 
     code("""

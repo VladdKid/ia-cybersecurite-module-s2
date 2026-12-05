@@ -25,21 +25,27 @@ humain, et on ne peut pas dire *quelle* attaque a été vue.
     md("""
 ### Ce qu'on implémente
 
-Le pipeline reproduit la chaîne de l'article analysé en cours — *N-BaIoT: Network-based
-Detection of IoT Botnet Attacks Using Deep Autoencoders*, Meidan et al., IEEE Pervasive
-Computing 2018, arXiv:1805.03409 — sur notre jeu simulé :
+L'article analysé en cours — *Identifying DNS-tunneled traffic with predictive models*,
+Berg & Forsberg, 2019, arXiv:1906.11246 — est **supervisé** : ses étiquettes existent, et
+l'évaluation est une validation croisée. Ce qu'on reprend de lui est le geste, pas
+l'algorithme : trois variables choisies à la main plutôt que cent, un jeu fabriqué en
+laboratoire, deux modèles comparés sur les mêmes variables, une évaluation qui nomme ses
+ratés.
 
-| étape | article | ici |
+Le reste vient d'une autre tradition, la détection d'anomalies sur flux IoT (Meidan et al.,
+arXiv:1805.03409 — c'est aussi son format de données) : apprendre sur le **normal seul** et
+régler un seuil.
+
+| étape | dans l'article | ici |
 | --- | --- | --- |
-| 1 | 9 appareils, 115 variables par flux | 9 appareils, 115 variables simulées |
-| 2 | DStrn = normal seul | `part == "DStrn"`, une part par appareil |
-| 3 | DSopt sert à régler le seuil | `part == "DSopt"` |
-| 4 | `tr* = mu + sigma` des erreurs de DSopt | même formule |
-| 5 | vote sur `ws*` flux consécutifs | `ws = 7` |
-| 6 | DStest contient les attaques, jamais vues | idem, étiquettes cachées jusqu'ici |
+| variables | 3 par requête (longueur, entropie, taille de paquet) | 115 statistiques simulées, 9 appareils |
+| données | tunnels fabriqués en laboratoire | jeu simulé, rafales d'attaque en fin de série |
+| apprentissage | supervisé, étiquettes connues | non supervisé : `part == "DStrn"`, le normal seul |
+| décision | une classe par requête | un score continu, `tr* = mu + sigma` sur `DSopt` |
+| alerte | une prédiction par requête | vote sur `ws = 7` flux consécutifs |
+| évaluation | exactitude, précision, rappel par jeu de variables | `DStest`, étiquettes cachées jusqu'à 3.4 |
 
-Un modèle **par appareil**, comme dans l'article : la normale d'une caméra n'est pas
-celle d'un thermostat.
+Un modèle **par appareil** : la normale d'une caméra n'est pas celle d'un thermostat.
 """),
 
     code("""
@@ -128,8 +134,9 @@ plt.show()
 """),
 
     exo("3.2", "Fixer le seuil", """
-Posez `tr* = mu + sigma` des erreurs de la part de réglage, comme dans l'article. Puis
-comptez, sur `DSopt` seule, combien de flux normaux passent déjà au-dessus.
+Posez `tr* = mu + sigma` des erreurs de la part de réglage, la formule usuelle des
+autoencodeurs. Puis comptez, sur `DSopt` seule, combien de flux normaux passent déjà
+au-dessus.
 """, """
 un flottant `tr_star` et un pourcentage de fausses alertes sur le trafic normal.
 """, """
@@ -156,10 +163,10 @@ print(f"tr* = {tr_star:.3f} · déjà {fpr_opt:.2%} des flux normaux de DSopt al
     md("""
 ### 3.3 · Le vote, ou payer en délai ce qu'on gagne en calme
 
-Un flux isolé au-dessus du seuil peut être un redémarrage. L'article exige `ws*` flux
-consécutifs au-dessus du seuil pour une seule alerte. Ce filtre a un prix mécanique :
-**il retarde la détection d'environ `ws - 1` flux.** Sur une DDoS à 5 000 flux/seconde
-c'est négligeable ; sur un beaconing lent, c'est une heure.
+Un flux isolé au-dessus du seuil peut être un redémarrage. Le réflexe d'exploitation est
+donc d'exiger `ws` flux consécutifs au-dessus du seuil pour une seule alerte. Ce filtre a
+un prix mécanique : **il retarde la détection d'environ `ws - 1` flux.** Sur une DDoS à
+5 000 flux/seconde c'est négligeable ; sur un beaconing lent, c'est une heure.
 """),
 
     exo("3.3", "Voter, puis mesurer le taux de fausses alertes", """
@@ -197,8 +204,9 @@ print(f"alertes après vote ws=7 : {np.sum(alertes_vote)}")
 ### 3.4 · Maintenant vous pouvez ouvrir les étiquettes
 
 Jusqu'ici, le modèle n'avait rien à comparer : c'était le principe. `data/verite_test.csv`
-contient les labels de la part de test **uniquement** — la part d'apprentissage n'a
-jamais vu une étiquette « attaque », exactement comme dans l'article.
+contient les labels de la part de test **uniquement** — la part d'apprentissage n'a jamais
+vu le mot « attaque ». Un article en supervisé n'aurait pas cette contrainte ; ici, elle
+vient du détecteur d'anomalies.
 """),
 
     code("""
@@ -240,12 +248,12 @@ print(f"FPR (flux normaux signalés) : {fpr_vote:.3f} %  seuil brut : {fpr_brut:
 """),
 
     md("""
-### 3.5 · Le même score, trois méthodes
+### 3.5 · Le même score, deux méthodes
 
-L'article compare l'autoencodeur à One-Class SVM, Isolation Forest et LOF sur ces mêmes
-115 variables. Reproduisez le protocole : entraîner **seulement** sur la normale, scorer
-le test, régler le seuil au 99ᵉ percentile de `DSopt`. Vous verrez que l'écart entre les
-méthodes se joue surtout sur l'attaque la plus discrète.
+La littérature des flux IoT confronte l'autoencodeur à One-Class SVM, Isolation Forest et
+LOF sur ces mêmes variables. Reproduisez le protocole avec un seul concurrent : entraîner
+**seulement** sur la normale, scorer le test, régler le seuil au 99ᵉ percentile de `DSopt`.
+Vous verrez que l'écart entre les méthodes se joue surtout sur l'attaque la plus discrète.
 """),
 
     exo("3.5", "Isolation Forest en concurrent", """

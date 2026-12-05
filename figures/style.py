@@ -79,9 +79,11 @@ def _fit_captions(fig):
     rend = fig.canvas.get_renderer()
     limit = fig.get_size_inches()[0] * fig.dpi * 0.92
     nlines = 1
+    found = False
     for t in fig.texts:
         if "\n" in t.get_text() or t.get_ha() != "center" or t.get_position()[1] > 0.06:
             continue
+        found = True
         t.set_va("bottom")
         t.set_y(0.006)
         w = t.get_window_extent(renderer=rend).width
@@ -91,12 +93,12 @@ def _fit_captions(fig):
         n = max(2, math.ceil(w / limit))
         t.set_text("\n".join(textwrap.wrap(txt, int(len(txt) / n) + 1)))
         nlines = max(nlines, t.get_text().count("\n") + 1)
-    return nlines
+    return nlines, found
 
 
 def save(fig, name, dpi=260):
-    n = _fit_captions(fig)
-    rect = [0, 0.055 + 0.048 * (n - 1), 1, 1] if n > 1 else None
+    n, has = _fit_captions(fig)
+    rect = [0, 0.045 + 0.048 * (n - 1), 1, 1] if has else None
     fig.tight_layout(pad=0.9, rect=rect)
     fig.savefig(OUT + name, dpi=dpi)
     plt.close(fig)
