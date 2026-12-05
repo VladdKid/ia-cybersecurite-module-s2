@@ -7,6 +7,46 @@ from sklearn.pipeline import make_pipeline
 rng = np.random.default_rng(42)
 CHIFFRES = {}
 
+# ------------------------------------------------------- f00 l'echelle du cours
+fig, ax = newfig(10.2, 4.9)
+ax.set_facecolor(PANEL)
+steps = [
+    (r"$\hat{y} = \mathrm{mode}\{h_1(x),\,\dots,\,h_T(x)\}$", "Forêt aléatoire",
+     "« lequel ? » — déjà vu en séance 1", 1),
+    (r"$\hat{y} = w\,x + b$", "Régression linéaire", "« combien ? »", 0),
+    (r"$E = \frac{1}{n}\sum_i (y_i - \hat{y}_i)^2$", "Une erreur à minimiser",
+     "la perte, dite « loss »", 0),
+    (r"$w \leftarrow w - \alpha\,\partial E/\partial w$", "Descente de gradient",
+     "un pas, puis un autre", 0),
+    (r"$\hat{y} = w_1 x + w_2 x^2 + w_3 x^3$", "Polynôme", "la droite, mais pliée", 0),
+    (r"$J = \sum_k \sum_{x \in C_k} \| x - \mu_k \|^2$", "K-means",
+     "« qui va avec qui ? », sans étiquette", 0),
+    (r"$a = \sigma(\sum_i w_i x_i + b)$", "Un neurone, puis les empiler",
+     "la même droite, composée", 0),
+]
+top = 4.62
+for i, (eq, name, sub, known) in enumerate(steps):
+    c = GREEN if known else AMBER
+    y = top - i * 0.63
+    ax.add_patch(plt.Rectangle((1.15, y - 0.50), 11.15, 0.55, facecolor=PANEL2,
+                               edgecolor=EDGE, lw=1.0, zorder=2))
+    ax.add_patch(plt.Rectangle((0.30, y - 0.50), 0.72, 0.55, facecolor=c, edgecolor="none", zorder=3))
+    ax.text(0.66, y - 0.225, str(i + 1), ha="center", va="center", fontsize=15,
+            weight="bold", color=BG, zorder=4)
+    ax.text(1.45, y - 0.225, eq, ha="left", va="center", fontsize=14.5, color=INK, zorder=4)
+    ax.text(5.55, y - 0.225, name, ha="left", va="center", fontsize=11.8, color=INK,
+            weight="bold", zorder=4)
+    ax.text(8.35, y - 0.225, sub, ha="left", va="center", fontsize=10.6, color=INK2, zorder=4)
+ax.annotate("", xy=(0.12, top - 4.15), xytext=(0.12, top + 0.06),
+            arrowprops=dict(arrowstyle="-|>", color=INK2, lw=2.0))
+ax.text(-0.02, top - 2.05, "complexité croissante", rotation=90, ha="center", va="center",
+        fontsize=10.5, color=INK2)
+ax.text(0.30, top + 0.22, "Sept équations, sept modèles", fontsize=17.5, weight="bold", color=INK)
+ax.text(8.35, top + 0.245, "une seule ligne de plus à chaque fois", fontsize=11, color=INK2)
+ax.text(5.55, top + 0.245, "vert = déjà fait", fontsize=10.2, color=GREEN)
+ax.set_xlim(-0.25, 12.6); ax.set_ylim(0.05, 5.15); ax.axis("off")
+save(fig, "f00_echelle.png")
+
 # ------------------------------------------------------- f01 ou on en etait
 fig, axs = newfig(9.6, 3.4, cols=3)
 lab = [

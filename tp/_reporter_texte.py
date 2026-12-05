@@ -3,7 +3,7 @@
 
 Contrairement à `_construire_tp.py`, ce script ne reconstruit pas les fichiers : il aligne
 cellule par cellule, remplace le texte qui a bougé, insère ou retire ce qui est apparu ou
-disparu. Les sorties, images et compteurs d'exécution du corrigé sont donc conservés.
+disparu. Les sorties, images et compteurs d'exécution des corrigés sont donc conservés.
 """
 
 import sys
@@ -14,7 +14,7 @@ sys.path.insert(0, str(RACINE / "_fabricant"))
 
 import nbformat as nbf  # noqa: E402
 
-from _construire_tp import CIBLES, SOUS_TITRE, TITRE  # noqa: E402
+from _construire_tp import CIBLES  # noqa: E402
 from _spec import assembler  # noqa: E402
 
 
@@ -32,7 +32,7 @@ if __name__ == "__main__":
 
     for cible in CIBLES:
         nom = cible["nom"]
-        neuf = assembler(cible["corps"], cible["mode"], TITRE, SOUS_TITRE,
+        neuf = assembler(cible["corps"], cible["mode"], cible["titre"], cible["sous_titre"],
                          cible["avertissement"])
         if not (RACINE / nom).exists():
             nbf.write(neuf, RACINE / nom)

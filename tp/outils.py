@@ -7,7 +7,8 @@ il est à écrire dans le notebook.
 
 Une fonction est fournie quand elle n'apprend rien : lire un CSV, calculer une
 moyenne, tracer. Une fonction est à écrire quand c'est elle qui fait le travail de
-l'algorithme (moindres carrés, affectation à un centroïde, erreur de reconstruction).
+l'algorithme (moindres carrés, affectation à un centroïde, descente de gradient,
+rappel à partir d'une matrice de confusion).
 """
 
 import sys
@@ -111,8 +112,25 @@ def charger_verites():
 
 
 def charger_debit():
-    """Lit data/debit.csv : table plate pour la partie régression."""
+    """Lit data/debit.csv : table plate pour l'exercice 2 (régression)."""
     return pd.read_csv(chemin("data", "debit.csv"), parse_dates=["heure"])
+
+
+def charger_ids():
+    """Lit data/ids.csv : connexions étiquetées pour les exercices 1 et 4.
+
+    Renvoie (tableau, liste_des_variables). La cible est `classe` ; les variables
+    sont toutes les colonnes numériques — y compris `nb_requetes_ntp`, qui ne sert
+    à rien. Comme pour le débit, c'est au modèle de vous le dire.
+    """
+    f = chemin("data", "ids.csv")
+    if not f.exists():
+        raise FileNotFoundError(
+            f"{f}\nLes données sont absentes. Dans un terminal, placez-vous dans le "
+            f"dossier du TP et lancez :\n    {sys.executable} generer_donnees.py ids")
+    df = pd.read_csv(f, parse_dates=["horodatage"])
+    variables = [c for c in df.columns if c not in ("horodatage", "part", "classe")]
+    return df, variables
 
 
 FAMILLES = {
@@ -200,50 +218,44 @@ def nuage(ax, Y, groupes, sous=1, taille=14, legende=True):
 
 
 # ---------------------------------------------------------------------------
-# 4. Mesures de détection (parties 3 et 4)
+# 4. Lecture d'un classifieur (exercice 1 et 4)
 # ---------------------------------------------------------------------------
-def mse_par_flux(A, B):
-    """Erreur quadratique moyenne de reconstruction, une valeur par ligne (flux).
+def carte_confusion(ax, M, noms):
+    """Dessine une matrice de confusion : compte en clair, proportion en petit.
 
-    A : matrice d'entrée ; B : sa reconstruction par le réseau.
-    On fait la moyenne SUR les variables, pas sur les lignes : chaque flux reçoit
-    sa propre note, ce qui est le seul moyen de le classer.
+    M : tableau carré, lignes = vrai, colonnes = prédit. Afficher le nombre ET la
+    proportion de la ligne, c'est ce qui rend un rappel de classe lisible à l'œil.
     """
-    return np.mean((A - B) ** 2, axis=1)
+    M = np.asarray(M, dtype=float)
+    tot = M.sum(axis=1, keepdims=True)
+    proportion = np.divide(M, tot, out=np.zeros_like(M), where=tot != 0)
+    im = ax.imshow(proportion, cmap="Blues", vmin=0, vmax=1)
+    ax.set_xticks(range(len(noms)), noms, rotation=45, ha="right")
+    ax.set_yticks(range(len(noms)), noms)
+    for i in range(len(noms)):
+        for j in range(len(noms)):
+            ax.text(j, i, f"{int(M[i, j])}\n{proportion[i, j]:.0%}", ha="center",
+                    va="center", fontsize=8.5,
+                    color=COULEURS["fond"] if proportion[i, j] > .55 else COULEURS["encre"])
+    ax.set_xlabel("prédit par le modèle")
+    ax.set_ylabel("vraie classe")
+    fig = ax.figure
+    fig.colorbar(im, ax=ax, fraction=.046, label="part de la ligne")
+    return im
 
 
-def seuil_mu_sigma(err_opt):
-    """tr* = moyenne + 1 écart-type des erreurs de reconstruction sur DSopt."""
-    return float(err_opt.mean() + err_opt.std())
+def exactitude_naive(y):
+    """L'exactitude d'un modèle qui répond toujours la classe majoritaire.
 
-
-def alerte_par_vote(err, tr_star, ws):
-    """Vote à glissement : ws flux consécutifs au-dessus du seuil = une seule alerte.
-
-    Renvoie un tableau booléen : True quand la ligne clôt une fenêtre de ws alertes.
+    C'est le chiffre à écrire à côté de celui de votre modèle : sans ce plancher,
+    une exactitude de 96 % sur un jeu à 75 % de bénin ne veut rien dire.
     """
-    depasse = err > tr_star
-    if ws <= 1:
-        return depasse
-    cumul = pd.Series(depasse.astype(int)).rolling(ws).sum().to_numpy()
-    return np.nan_to_num(cumul) == ws
+    return float(pd.Series(y).value_counts(normalize=True).iloc[0])
 
 
-def mesurer(alertes, labels, temps=None):
-    """Tableau de bord par label : taux de détection et délai du premier vote."""
-    att = np.asarray([l != "benin" for l in labels])
-    al = np.asarray(alertes, dtype=bool)
-    lignes = []
-    for nom in sorted(set(np.asarray(labels)[att])):
-        m = np.asarray(labels) == nom
-        prem_att = np.argmax(m)
-        decl = np.argmax(al & m) if (al & m).any() else -1
-        delai = np.nan if decl < 0 else (temps.iloc[decl] - temps.iloc[prem_att]).total_seconds() * 1000
-        lignes.append(dict(attaque=nom, flux=int(m.sum()),
-                           detection_pct=round(100 * al[m].mean(), 1),
-                           declenchee=bool((al & m).any()),
-                           delai_ms=None if np.isnan(delai) else int(delai)))
-    return pd.DataFrame(lignes), round(100 * al[~att].mean(), 3)
+def memoire_modele(modele):
+    """Nombre de paramètres appris : soma des poids + des biais, couche par couche."""
+    return int(sum(w.size for w in modele.coefs_) + sum(b.size for b in modele.intercepts_))
 
 
 # ---------------------------------------------------------------------------
@@ -260,32 +272,8 @@ def verif(numero, condition, attendu, obtenu):
 
 
 # ---------------------------------------------------------------------------
-# 6. Seuils, courbes de compromis
+# 6. Rendu des figures
 # ---------------------------------------------------------------------------
-def balayage_seuils(err_benin, err_attaque, pas=60):
-    """FPR et TPR pour une série de seuils, du plus clément au plus sévère.
-
-    Sert à tracer le compromis : abaisser le seuil rampe plus d'attaques et plus de
-    fausses alertes. Il n'existe pas de seuil correct, il existe un coût accepté.
-    """
-    lo = min(np.min(err_benin), np.min(err_attaque))
-    hi = max(np.max(err_benin), np.max(err_attaque))
-    seuils = np.linspace(lo, hi, pas)
-    fpr = np.array([np.mean(err_benin > s) for s in seuils])
-    tpr = np.array([np.mean(err_attaque > s) for s in seuils])
-    return seuils, fpr, tpr
-
-
-def courbe_reconstruction(ax, x_reel, x_reconstruit, indice=0):
-    """Compare profil réel / profil reconstruit sur les 115 variables d'un flux."""
-    ax.plot(range(len(x_reel)), x_reel, color=COULEURS["encre"], lw=1.3, label="flux réel")
-    ax.plot(range(len(x_reconstruit)), x_reconstruit, color=COULEURS["ambre"], lw=1.3,
-            ls="--", label="reconstruit")
-    ax.set_xlabel("n° de variable (triées par famille)")
-    ax.set_ylabel("valeur réduite (z)")
-    ax.legend(fontsize=9)
-
-
 def sauvegarde_note(fig, nom):
     """Enregistre une figure dans le dossier sorties/ (utile pour le rendu rendu)."""
     f = Path(SORTIES) / nom

@@ -1,47 +1,102 @@
 # Introduction à l'IA pour la cybersécurité
 
-Supports d'un module de Master 2 Cybersécurité : diaporama + travaux pratiques sur Jupyter.
+Supports d'un module de Master 2 Cybersécurité : un diaporama progressif + quatre travaux
+pratiques sur Jupyter, un par modèle. **Séance 2 sur 4 · 38 pages · 5 h 30 de TP.**
 
 | Élément | Chemin |
 | --- | --- |
-| Diaporama (43 planches) | `Introduction_IA_Cybersecurite_S2.pptx` |
-| Sources des figures (matplotlib) | `figures/` — `python figures/figs_a.py`, `figs_b.py`, `figs_c.py`, `figs_d.py` |
-| Notebook à compléter (étudiants) | `tp/TP_Introduction_IA_Cybersecurite.ipynb` |
-| Variante Google Colab (sans installation) | `tp/TP_Introduction_IA_Cybersecurite_colab.ipynb` — [ouvrir dans Colab](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/TP_Introduction_IA_Cybersecurite_colab.ipynb) |
-| Corrigé exécuté (enseignant) | `tp/TP_Introduction_IA_Cybersecurite_corrige.ipynb` |
-| Données, consignes et barème | `tp/README.md` |
-| Figures du diaporama | `figures/` |
+| Diaporama (38 planches) | `Introduction_IA_Cybersecurite_S2.pptx` |
+| Sources des figures (matplotlib) | `figures/` — `python figures/figs_a.py`, `figs_b.py`, `figs_c.py`, `figs_e.py` |
+| Quatre notebooks à compléter (étudiants) | `tp/exercice_1_classification.ipynb`, `exercice_2_regression.ipynb`, `exercice_3_clustering.ipynb`, `exercice_4_reseau.ipynb` |
+| Quatre corrigés exécutés (enseignant) | les mêmes, suffixés `_corrige.ipynb` |
+| Données, consignes, barème et notes de séance | `tp/README.md` |
+| Générateur de données | `tp/generer_donnees.py` (graine `SEED = 2026`) |
 
-## Contenu
+## Le fil : une équation, puis une ligne de plus
 
-1. **Préparer le jeu** — 115 statistiques de flux, standardisation, ACP, visualisation.
-2. **Régression** — ajuster une droite, lire les poids, mesurer (MAE, RMSE, R²), surajustement polynomial.
-3. **Clustering non supervisé** — K-Means, choix de k, DBSCAN, silhouette, sensibilité à eps.
-4. **Autoencodeur et détection d'anomalies** — reconstruction, seuil, vote glissant, FPR / rappel / délai de détection.
+Le diaporama monte de **sept équations vers sept modèles**, chacun annoncé par sa formule, puis
+déployé en figures calculées — jamais dessinées à la main. Chaque module se termine par une fiche
+d'exercice GitHub, et la séance s'arrête sur les arbitrages (coût des données, ce qu'une métrique
+cache).
 
-Le diaporama monte de sept équations vers sept modèles (régression, clustering, un neurone puis son empilement, autoencodeur) et s'arrête sur l'analyse d'un article court : Berg & Forsberg, *Identifying DNS-tunneled traffic with predictive models* ([arXiv:1906.11246](https://arxiv.org/abs/1906.11246)).
+| module | équation | ce que la planche ajoute | exercice |
+| --- | --- | --- | --- |
+| 1 · Classification | `ŷ = mode{ h₁(x), …, h_T(x) }` | partir d'un rappel de la séance 1 : un arbre tranche, un vote se stabilise ; déséquilibre 75 %, matrice de confusion, rappel par classe | `tp/exercice_1_classification.ipynb` |
+| 2 · Régression | `ŷ = w·x + b` | puis `E = (1/n) Σ (y − ŷ)²`, `w ← w − α·∂E/∂w`, `ŷ = w₁x + w₂x² + w₃x³` : perte, MSE, gradient **définis avant le premier calcul**, lecture des poids, surajustement | `tp/exercice_2_regression.ipynb` |
+| 3 · Clustering | `min Σₖ Σ_{x∈Cₖ} ‖x − μₖ‖²` | k-means seul : affectation / centroïdes, coude et silhouette, choix de `k`, projection PCA · t-SNE | `tp/exercice_3_clustering.ipynb` |
+| 4 · Deep learning | `a = σ(Σ wᵢxᵢ + b)` | un neurone, puis l'empilement 11 → 32 → 16 → 5 : passe avant, passe arrière, et le prix de la profondeur en données | `tp/exercice_4_reseau.ipynb` |
 
-Le TP reprend le **geste** de cet article — quelques variables choisies à la main, des
-métriques par classe, l'aveu des ratés — et y ajoute celui du détecteur non supervisé :
-apprendre sur le **normal seul**, régler un seuil, mesurer ce que le seuil coûte. Les
-données sont **simulées localement** au format des mesures IoT de flux (23 statistiques ×
-5 fenêtres de temps, 9 appareils, attaques de type Mirai et Bashlite ; scénario inspiré de
-Meidan et al., [arXiv:1805.03409](https://arxiv.org/abs/1805.03409)) — aucune connexion
-réseau n'est nécessaire pour dérouler le TP.
+Les quatre exercices partagent le même geste : **la question, l'équation, la métrique, la
+limite**. Deux modèles comparent sur la **même table** (`ids.csv`) pour l'exercice 1 et
+l'exercice 4, afin que forêt contre réseau soit une mesure et pas une opinion.
+
+## Contenu des notebooks
+
+1. **Classification** — 12 000 connexions, 5 classes, 11 variables ; plancher 0,750, matrice
+   construite par comptage, importances, et une variable à démasquer.
+2. **Régression** — 600 relevés de débit, cible continue ; MAE, RMSE, R² écrits avec numpy puis
+   confrontés à scikit-learn, résidus, poids, polynômes de degré 1 à 14.
+3. **Clustering** — 27 000 flux de 9 objets, 115 variables, **aucune étiquette en
+   apprentissage** ; standardisation, ACP, coude + silhouette, groupes nommés, pureté mesurée à la
+   fin seulement.
+4. **Deep learning** — un neurone entraîné à la main (descente de gradient comprise), compte de
+   paramètres, MLP sur la table de l'exercice 1, courbes d'apprentissage forêt / réseau.
 
 ## Démarrer
 
-**Sans rien installer — Google Colab.**
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/TP_Introduction_IA_Cybersecurite_colab.ipynb)
-La première cellule récupère `outils.py` et `generer_donnees.py` depuis ce dépôt, puis
-**régénère les données dans le runtime** : rien n'est importé d'un jeu publié, et le TP se
-déroule tel quel. Le disque de Colab est éphémère — enregistrez une copie sur votre Drive.
+**Sans rien installer — Google Colab.** Un seul fichier sert de version locale et de version
+Colab : la cellule de démarrage détecte l'environnement, récupère `outils.py` et
+`generer_donnees.py` depuis ce dépôt et **régénère les données dans le runtime**.
+
+| exercice | ouvrir dans Colab |
+| --- | --- |
+| 1 · classification | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_1_classification.ipynb) |
+| 2 · régression | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_2_regression.ipynb) |
+| 3 · clustering | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_3_clustering.ipynb) |
+| 4 · réseau | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_4_reseau.ipynb) |
 
 **Sur votre poste.**
 
 ```bash
 pip install -r tp/requirements.txt
-jupyter lab tp/TP_Introduction_IA_Cybersecurite.ipynb
+python tp/generer_donnees.py          # déjà fait : data/ est livré
+jupyter lab tp/exercice_1_classification.ipynb
 ```
 
-Les jeux de données sont déjà dans `tp/data/`. Pour les régénérer : `python tp/generer_donnees.py`.
+Cinq bibliothèques, aucune dépendance réseau au runtime : `numpy`, `pandas`, `matplotlib`,
+`scikit-learn`, `jupyterlab`. Pas de TensorFlow, pas de PyTorch, pas d'API externe. Les jeux sont
+dans `tp/data/`.
+
+## Données et hypothèses
+
+Tout est **simulé localement** par `tp/generer_donnees.py` (graine 2026). Le format imite celui
+des mesures de flux IoT de la littérature — 23 statistiques relevées sur 5 fenêtres de temps,
+découpage chronologique `DStrn` / `DSopt` / `DStest` (Meidan et al., arXiv:1805.03409) — et le
+scénario reprend des rafales de type Mirai et Bashlite en fin de série. Les chiffres affichés
+décrivent ce jeu simulé : ils ne reproduisent aucune mesure réelle et ne remplacent pas un jeu
+publié.
+
+## Références
+
+Uniquement des articles, rattachés à l'équation qu'ils introduisent (page « Références » du
+diaporama) : L. Breiman, *Random Forests*, Machine Learning 45(1):5–32, 2001 · J. A. Hartigan &
+M. A. Wong, *Algorithm AS 136: A K-Means Clustering Algorithm*, Applied Statistics 28(1):100–108,
+1979 · S. P. Lloyd, *Least Squares Quantization in PCM*, IEEE TIT 28(2):129–137, 1982 ·
+D. E. Rumelhart, G. E. Hinton & R. J. Williams, *Learning Representations by Back-Propagating
+Errors*, Nature 323:533–536, 1986 · J. Davis & M. Goadrich, *The Relationship Between
+Precision-Recall and ROC Curves*, ICML 2006 · L. van der Maaten & G. Hinton, *Visualizing Data
+using t-SNE*, JMLR 9:2579–2605, 2008 · R. Chalapathy & S. Chawla, *Deep Learning for Anomaly
+Detection: A Survey*, arXiv:1901.03407, 2019 · M. Sarker, *Deep Learning: A Comprehensive
+Overview…*, arXiv:1808.00845, 2021 · I. Goodfellow, J. Shlens & C. Szegedy, *Explaining and
+Harnessing Adversarial Examples*, arXiv:1412.6806, 2014 · E. Meidan et al., *N-BaIoT*,
+arXiv:1805.03409, 2018 · F. Pedregosa et al., *Scikit-learn: Machine Learning in Python*,
+JMLR 12:2825–2830, 2011.
+
+## Figures
+
+`figures/figs_a.py` (couverture et modules 1–2), `figs_b.py` (module 3), `figs_c.py` (module 4),
+`figs_e.py` (forêt, déséquilibre, matrice, coût des données) — 26 planches montées, toutes
+calculées avec numpy, pandas et scikit-learn sur les jeux simulés. `figs_d.py` conserve les
+planches de l'ancien module « analyse d'article », retiré de la séance ; `figures/check.py`
+recontrôle les chiffres reportés dans le diaporama. Les valeurs chiffrées du module 4 sont dans
+`figures/chiffres_forrest.json`.

@@ -9,10 +9,14 @@ soit 115 variables par enregistrement, pour plusieurs appareils IoT.
 Ce que vous obtenez dans ``data/`` :
 
 - ``flux_iot.csv``      : 115 variables + appareil + horodatage + part. AUCUNE
-                          étiquette « attaque ». C'est le fichier des étudiants.
-- ``verite_test.csv``   : les étiquettes, uniquement sur la part de test.
-                          À ne charger qu'à la fin (partie 4).
-- ``debit.csv``         : petite table plate pour la partie régression.
+                          étiquette « attaque ». C'est le fichier de l'exercice 3
+                          (clustering) : on y cherche des groupes sans rien savoir.
+- ``verite_test.csv``   : les étiquettes, uniquement sur la part de test. À ne
+                          charger qu'à la fin de l'exercice 3, pour comparer.
+- ``ids.csv``           : connexions **étiquetées et déséquilibrées** (9 000 bénines
+                          sur 12 000) pour l'exercice 1 (forêt aléatoire) et
+                          l'exercice 4 (réseau de neurones), sur la même tâche.
+- ``debit.csv``         : petite table plate pour l'exercice 2 (régression).
 
 Utilisation :  python generer_donnees.py
 """
@@ -220,6 +224,85 @@ def generer_flux():
     return df, vrais
 
 
+# --- table supervisée pour l'exercice 1 et l'exercice 4 -----------------------
+# Le fichier `flux_iot.csv` ne contient volontairement AUCUNE étiquette sur la part
+# d'apprentissage : les attaques n'existent que dans le test. Impossible donc d'y
+# entraîner un classifieur. `ids.csv` est le pendant supervisé : mêmes familles de
+# variables, mais une classe par ligne, déséquilibrée, avec une colonne inutile.
+IDS_SEED = SEED + 2
+IDS_EFFECTIFS = {"benin": 9000, "scan": 1200, "brute_force": 900,
+                 "ddos_syn": 700, "exfiltration": 200}
+# Chaque classe décale certaines variables (facteur multiplicatif) et en laisse
+# d'autres telles quelles : c'est ce qui rend une classe difficile à attraper.
+IDS_PROFILS = {
+    "benin": {},
+    "scan": {"nb_ports_distincts": 9.0, "nb_adresses_dest": 6.0, "duree_moyenne_s": 0.15,
+             "octets_moyens": 0.35},
+    "brute_force": {"nb_connexions_source": 7.0, "duree_moyenne_s": 0.45,
+                    "intervalle_moyen_ms": 0.25, "nb_pays": 0.6},
+    "ddos_syn": {"nb_connexions_source": 22.0, "ratio_syn_ack": 4.0,
+                 "intervalle_moyen_ms": 0.10, "octets_moyens": 0.40},
+    "exfiltration": {"octets_moyens": 6.5, "debit_sortant_kbps": 9.0,
+                     "entropie_dns": 1.6, "duree_moyenne_s": 2.4},
+}
+
+
+def generer_ids():
+    """Connexions simulées avec étiquette, pour l'exercice 1 (forêt) et 4 (réseau).
+
+    Le déséquilibre est le sujet : 75 % de trafic bénin. Un modèle qui répond
+    « benin » à tout obtient 75 % d'exactitude et ne détecte rien — c'est pour ça
+    que l'exercice demande une métrique par classe.
+    """
+    rng = np.random.default_rng(IDS_SEED)
+    base = {
+        "nb_connexions_source": rng.lognormal(1.6, 0.55, sum(IDS_EFFECTIFS.values())),
+        "nb_ports_distincts": rng.poisson(2.4, sum(IDS_EFFECTIFS.values())) + 1.0,
+        "nb_adresses_dest": rng.poisson(1.6, sum(IDS_EFFECTIFS.values())) + 1.0,
+        "duree_moyenne_s": rng.lognormal(1.9, 0.70, sum(IDS_EFFECTIFS.values())),
+        "octets_moyens": rng.lognormal(7.6, 0.80, sum(IDS_EFFECTIFS.values())),
+        "ratio_syn_ack": rng.gamma(1.4, 0.45, sum(IDS_EFFECTIFS.values())),
+        "entropie_dns": rng.normal(2.1, 0.35, sum(IDS_EFFECTIFS.values())),
+        "intervalle_moyen_ms": rng.lognormal(4.2, 0.60, sum(IDS_EFFECTIFS.values())),
+        "nb_pays": rng.poisson(1.8, sum(IDS_EFFECTIFS.values())) + 1.0,
+        "debit_sortant_kbps": rng.lognormal(3.1, 0.90, sum(IDS_EFFECTIFS.values())),
+    }
+    n = sum(IDS_EFFECTIFS.values())
+    classe = np.empty(n, dtype=object)
+    i = 0
+    for nom, effectif in IDS_EFFECTIFS.items():
+        classe[i:i + effectif] = nom
+        i += effectif
+    colonnes = {k: np.array(v, dtype=float) for k, v in base.items()}
+    for nom, facteurs in IDS_PROFILS.items():
+        m = classe == nom
+        for cle, facteur in facteurs.items():
+            # Le facteur s'applique à toutes les lignes de la classe, plus un bruit
+            # propre : sans lui, la classe serait séparable exactement et banale.
+            colonnes[cle][m] *= facteur * np.exp(rng.normal(0, 0.45, m.sum()))
+    df = pd.DataFrame(colonnes)
+    # Une colonne sans aucun lien avec la classe : elle recevra une importance non nulle.
+    df["nb_requetes_ntp"] = rng.normal(40, 12, n).round(2)
+    df["classe"] = classe
+    ordre = rng.permutation(n)               # mélange le temps : les classes arrivent mêlées
+    df = df.iloc[ordre].reset_index(drop=True)
+    df.insert(0, "horodatage", pd.date_range("2026-04-06 00:00", periods=n, freq="4s"))
+    # Part d'apprentissage stratifiée : même proportion de chaque classe des deux côtés.
+    # Entier strict (x7 //10) : 0,70 en flottant donne 489,99 sur 700 lignes et une
+    # découpe à 8 399 / 3 601, ce qui casse les comptes annoncés dans l'exercice 1.
+    part = np.empty(n, dtype=object)
+    for nom in IDS_EFFECTIFS:
+        idx = np.flatnonzero(df["classe"].to_numpy() == nom)
+        coup = len(idx) * 7 // 10
+        part[idx[:coup]] = "APP"
+        part[idx[coup:]] = "TEST"
+    df.insert(1, "part", part)
+    for c in df.columns:
+        if df[c].dtype == float:
+            df[c] = df[c].round(4)
+    return df
+
+
 def generer_debit():
     """Table plate pour la régression : 6 variables, dont une inutile (poids réel = 0)."""
     rng = np.random.default_rng(SEED + 1)
@@ -246,18 +329,29 @@ def generer_debit():
 
 
 if __name__ == "__main__":
-    DOSSIER_DATA.mkdir(exist_ok=True)
-    flux, vrais = generer_flux()
-    flux.to_csv(DOSSIER_DATA / "flux_iot.csv", index=False)
-    only = vrais[vrais["part"] == "DStest"]
-    only.to_csv(DOSSIER_DATA / "verite_test.csv", index=False)
-    debit = generer_debit()
-    debit.to_csv(DOSSIER_DATA / "debit.csv", index=False)
+    import sys
 
-    print(f"flux_iot.csv   : {len(flux):>6} lignes x {len(flux.columns)} colonnes")
-    print(f"verite_test.csv: {len(only):>6} lignes (partie de test uniquement)")
-    print(f"debit.csv      : {len(debit):>6} lignes x {len(debit.columns)} colonnes")
-    print("\nrépartition des étiquettes sur le test :")
-    print(only["label"].value_counts().to_string())
-    print("\nvariables par appareil :")
-    print(flux.groupby("appareil")["part"].value_counts().unstack().to_string())
+    # Sans argument : les quatre fichiers. Avec argument : seulement ceux demandés,
+    # par exemple `python generer_donnees.py ids` pour l'exercice 1 (2 s au lieu de 25).
+    viser = set(sys.argv[1:]) or {"flux", "debit", "ids"}
+    DOSSIER_DATA.mkdir(exist_ok=True)
+
+    if "flux" in viser:
+        flux, vrais = generer_flux()
+        flux.to_csv(DOSSIER_DATA / "flux_iot.csv", index=False)
+        only = vrais[vrais["part"] == "DStest"]
+        only.to_csv(DOSSIER_DATA / "verite_test.csv", index=False)
+        print(f"flux_iot.csv   : {len(flux):>6} lignes x {len(flux.columns)} colonnes")
+        print(f"verite_test.csv: {len(only):>6} lignes (partie de test uniquement)")
+        print("\nvariables par appareil :")
+        print(flux.groupby("appareil")["part"].value_counts().unstack().to_string())
+    if "debit" in viser:
+        debit = generer_debit()
+        debit.to_csv(DOSSIER_DATA / "debit.csv", index=False)
+        print(f"debit.csv      : {len(debit):>6} lignes x {len(debit.columns)} colonnes")
+    if "ids" in viser:
+        ids = generer_ids()
+        ids.to_csv(DOSSIER_DATA / "ids.csv", index=False)
+        print(f"ids.csv        : {len(ids):>6} lignes x {len(ids.columns)} colonnes")
+        print("\nids.csv — classes x parts :")
+        print(pd.crosstab(ids["classe"], ids["part"]).to_string())
