@@ -74,8 +74,9 @@ combinaison pondérée de ses entrées, l'écrase entre 0 et 1.
 
 Un détail qui a son importance : `alpha` est le **coefficient de régularisation** (une
 pénalité sur la taille des poids), et `max_iter` borne le nombre d'époques. Apprendre,
-c'est descendre la pente du gradient ; on ne le fait pas jusqu'à la fin du temps, mais
-jusqu'à ce que ce soit suffisant.
+c'est descendre la pente du gradient — le geste défini en partie 1, avant les exercices :
+un pas dans le sens contraire de la pente, encore et encore, jusqu'à ce que ce soit
+suffisant plutôt que jusqu'à la fin du temps.
 
 Si `ConvergenceWarning: Maximum iterations (80) reached` s'affiche, ce n'est pas une
 erreur de votre part : l'optimiseur n'a pas fini de descendre. Notez-le, puis montez

@@ -74,6 +74,39 @@ print(Xr_strn.columns.tolist())
 """),
 
     md("""
+### Avant de calculer : la perte, la MSE, le gradient
+
+Quatre mots reviennent dans tout le TP. Ils ne désignent rien de technique au-delà de leur
+sens ordinaire, et les connaître avant de coder évite de croire qu'un sigle est un résultat.
+
+**La perte** (en anglais *loss*, ou « erreur ») est **un seul nombre** qui dit à quel point
+le modèle se trompe. Sans elle, l'affirmation « ce modèle est meilleur » est vide : il faut
+un chiffre. Il se construit en trois gestes — l'écart `y - y_hat`, le signe retiré, la
+moyenne sur toutes les lignes.
+
+$$\\mathrm{MSE} = \\frac{1}{n}\\sum_{i=1}^{n}(y_i - \\hat{y}_i)^2$$
+
+**La MSE** — *Mean Squared Error*, la moyenne des carrés des écarts — est la perte la plus
+courante. Le carré fait deux choses : il empêche un écart positif et un écart négatif de
+s'annuler, et il grossit les gros ratés (un écart de 10 Mb/h coûte 100, dix écarts de
+1 Mb/h coûtent 10). C'est un **choix de valeur**, pas une loi : la MAE de l'exercice 1.3
+est la même idée sans le carré, et elle punit beaucoup moins les extrêmes.
+
+**Le gradient** est la pente de cette perte par rapport à chaque poids : « si je bouge `w`
+de 0,01, la perte monte ou descend, et de combien ? ». Il se note `∂E/∂w`. Un modèle à
+31 paramètres a 31 pentes — l'ensemble, c'est le gradient.
+
+**La descente de gradient** est la façon de trouver les poids sans les calculer d'un coup :
+on mesure la pente, on fait un petit pas **dans le sens contraire** de la pente, on
+recommence. La taille de ce pas est `α`, le **taux d'apprentissage**.
+
+Pourquoi s'infliger des pas alors qu'une droite se résout exactement ? Parce que la solution
+exacte n'existe que lorsque la perte est un polynôme du second degré des poids. Dès qu'un
+réseau de neurones s'en mêle (partie 3), il ne reste que descendre — et vous le ferez sans
+l'écrire : `MLPRegressor(solver="adam")` descend à votre place.
+"""),
+
+    md("""
 ### 1.2 · Ajuster la droite
 
 `LinearRegression()` résout le problème exactement (pas de descente de gradient ici) :
