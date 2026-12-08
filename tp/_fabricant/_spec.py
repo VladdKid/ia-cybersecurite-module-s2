@@ -19,10 +19,36 @@ def code_etudiant(texte):
     return ("code_e", texte.strip("\n"))
 
 
+def code_corrige(texte):
+    """Cellule émise seulement dans le corrigé (ce que l'enseignant voit, pas l'étudiant).
+
+    Sert à la correction d'une simulation : sans elle, le corrigé ne pourrait pas montrer
+    ce que l'outil a raté, puisqu'il faut la vérité pour le dire.
+    """
+    return ("code_c", texte.strip("\n"))
+
+
 def exo(numero, titre, enonce, rendu, indice, vide, corrig):
     """Une cellule d'exercice : l'énoncé en markdown, le code à trous ou complété."""
+    return _bloc("Exercice", numero, titre, enonce, rendu, indice, vide, corrig)
+
+
+def etape(numero, titre, enonce, rendu, indice, vide, corrig):
+    """Comme `exo`, pour la simulation : un maillon du fil plutôt qu'un exercice isolé."""
+    return _bloc("Étape", numero, titre, enonce, rendu, indice, vide, corrig)
+
+
+def carte(moment, titre, texte):
+    """Une carte événement, repliée dans le notebook et ouverte à l'heure dite."""
+    return md(
+        f"<div class=\"alert alert-warning\">\n**⏱ Carte événement · {moment}** — ne "
+        f"l'ouvrez qu'à l'heure annoncée.\n</div>\n\n"
+        f"<details>\n<summary><b>{titre}</b></summary>\n\n{texte.strip()}\n\n</details>")
+
+
+def _bloc(entete, numero, titre, enonce, rendu, indice, vide, corrig):
     bloc_md = (
-        f"### Exercice {numero} · {titre}\n\n{enonce.strip()}\n\n"
+        f"### {entete} {numero} · {titre}\n\n{enonce.strip()}\n\n"
         f"> **Indice.** {indice.strip()}\n\n*À obtenir :* {rendu.strip()}"
     )
     return ("exo", dict(md=bloc_md, vide=vide.strip("\n"), corrig=corrig.strip("\n")))
@@ -59,6 +85,10 @@ def assembler(cellules, mode, titre, sous_titre, avertissement):
             nb.cells.append(nbf.v4.new_code_cell(corps))
         elif genre == "code_e":
             if mode != "etudiant":
+                continue
+            nb.cells.append(nbf.v4.new_code_cell(corps))
+        elif genre == "code_c":
+            if mode != "corrige":
                 continue
             nb.cells.append(nbf.v4.new_code_cell(corps))
         else:

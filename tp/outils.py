@@ -133,6 +133,42 @@ def charger_ids():
     return df, variables
 
 
+def charger_semaine(nom="semaine_incident.csv"):
+    """Lit data/semaine_incident.csv : la semaine du site, sans aucune étiquette.
+
+    Renvoie (tableau, liste_des_variables). Les variables sont les onze colonnes
+    d'`ids.csv` — c'est voulu : un classifieur entraîné sur le corpus historique se
+    transpose tel quel. La cible volumétrique `octets_sortants` reste hors de la liste,
+    parce qu'elle est à prédire et non à utiliser comme variable.
+    """
+    f = chemin("data", nom)
+    if not f.exists():
+        raise FileNotFoundError(
+            f"{f}\nLes données sont absentes. Dans un terminal, placez-vous dans le "
+            f"dossier du TP et lancez :\n    {sys.executable} generer_donnees.py semaine")
+    df = pd.read_csv(f, parse_dates=["horodatage"])
+    variables = [c for c in df.columns
+                 if c not in ("flux_id", "horodatage", "appareil", "zone", "octets_sortants")]
+    return df, variables
+
+
+def verites_semaine():
+    """Les étiquettes cachées de la semaine, recalculées en mémoire. RÉSERVÉ À L'ENSEIGNANT.
+
+    Elles ne sont jamais écrites sur le disque : un fichier d'étiquettes oublié dans
+    `data/` se récupère aussi vite qu'un notebook, et la simulation est notée. Même graine
+    que le CSV, donc les `flux_id` correspondent ligne pour ligne.
+    """
+    import generer_donnees as G
+
+    return G.generer_semaine()[1]
+
+
+def periode(colonne, pas="30min"):
+    """Rabaisse des horodatages au début de leur fenêtre : `df.horodatage.dt.floor('30min')`."""
+    return pd.Series(colonne).dt.floor(pas)
+
+
 FAMILLES = {
     "taille des paquets": ["taille_moy", "taille_var"],
     "nombre de paquets": ["_nb"],
@@ -269,6 +305,20 @@ def verif(numero, condition, attendu, obtenu):
         raise AssertionError(
             f"[À reprendre] exercice {numero} : attendu {attendu}, obtenu {obtenu}. "
             f"Relisez l'énoncé et l'indice.")
+
+
+def verif_etape(nom, condition, attendu, obtenu):
+    """Comme `verif`, pour une étape de la simulation : `[OK] étape S1`.
+
+    La simulation n'est pas une suite d'exercices mais un fil continu : ses points de
+    contrôle sont des étapes (S1, S2, …), et le message doit le dire.
+    """
+    if condition:
+        print(f"[OK] étape {nom}")
+    else:
+        raise AssertionError(
+            f"[À reprendre] étape {nom} : attendu {attendu}, obtenu {obtenu}. "
+            f"Relisez la consigne et l'indice.")
 
 
 # ---------------------------------------------------------------------------

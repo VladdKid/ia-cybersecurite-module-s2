@@ -17,6 +17,10 @@ Ce que vous obtenez dans ``data/`` :
                           sur 12 000) pour l'exercice 1 (forêt aléatoire) et
                           l'exercice 4 (réseau de neurones), sur la même tâche.
 - ``debit.csv``         : petite table plate pour l'exercice 2 (régression).
+- ``semaine_incident.csv`` : 15 000 flux d'un site sur sept jours, **sans aucune
+                          étiquette** — le corpus de la simulation. Les étiquettes
+                          réelles ne sont jamais écrites : le corrigé les recalcule avec
+                          ``generer_semaine()``, même graine, mêmes ``flux_id``.
 
 Utilisation :  python generer_donnees.py
 """
@@ -328,12 +332,184 @@ def generer_debit():
     return df
 
 
+# --- semaine d'incident : le corpus de la simulation -------------------------
+# Les lois de base sont VOLONTAIREMENT celles d'`ids.csv` (mêmes colonnes, mêmes
+# distributions) : un classifieur entraîné sur le corpus historique se transpose sur la
+# semaine sans retravail, et l'écart qu'on observe alors est celui du terrain, pas d'un
+# changement de format. Ce qui change, c'est le contexte : des appareils nommés, un rythme
+# jour/nuit, et un plan d'événements dont les étiquettes ne sont PAS dans le fichier que
+# reçoivent les étudiants — elles vont dans `_verite_semaine.csv`, réservé à l'enseignant.
+SEMAINE_SEED = SEED + 7
+SEMAINE_JOURS = 7
+SEMAINE_T0 = "2026-04-13 00:00:00"   # lundi 13 avril, sept jours de trafic
+SEMAINE_LIGNES = 15000
+FACTEUR_WEEKEND = 0.45
+
+# Activité par heure, de 00:00 à 23:00 : la nuit retombe à 0,28, les pics sont à 10 h et
+# à 15 h. C'est la première structure que rencontrera k-means — et elle n'a rien à voir
+# avec une attaque.
+PROFIL_HORAIRE = np.array([
+    0.30, 0.28, 0.28, 0.30, 0.42, 0.70, 1.05, 1.35, 1.60, 1.75,
+    1.85, 1.70, 1.45, 1.60, 1.80, 1.85, 1.65, 1.30, 0.95, 0.72,
+    0.55, 0.45, 0.38, 0.32])
+
+# (nom de l'appareil, zone réseau, échelles appliquées aux lois de base, poids dans
+# l'échantillon). Les échelles sont des multiplicateurs d'ordre de grandeur : une caméra
+# n'émet pas comme un badge.
+SEMAINE_APPAREILS = [
+    ("cam-parking", "vidéoprotection", dict(conn=0.7, deb=1.4, duree=1.3), 0.10),
+    ("cam-entree", "vidéoprotection", dict(conn=0.8, deb=1.5, duree=1.3), 0.10),
+    ("badge-hall", "controle-acces", dict(conn=1.3, ports=1.4, dest=1.5), 0.09),
+    ("badge-ateliers", "controle-acces", dict(conn=1.2, ports=1.3, dest=1.4), 0.08),
+    ("thermostat-cvc", "technique", dict(conn=0.5, deb=0.6, duree=0.8), 0.08),
+    ("onduleur-local", "technique", dict(conn=0.4, deb=0.5), 0.06),
+    ("imprimante-rdc", "bureautique", dict(conn=0.9, octets=1.4), 0.07),
+    ("poste-compta", "bureautique", dict(conn=1.6, dest=1.3, deb=1.2), 0.09),
+    ("poste-juridique", "bureautique", dict(conn=1.3, dest=1.2, dns=0.9), 0.08),
+    ("poste-dir", "bureautique", dict(conn=1.1, deb=1.3, pays=1.8), 0.07),
+    ("serveur-messagerie", "datacenter", dict(conn=2.2, dest=2.4, deb=1.8, duree=1.2), 0.10),
+    ("passerelle-vlan10", "datacenter", dict(conn=1.8, dest=2.0, deb=1.5), 0.08),
+]
+SEMAINE_ZONES = {nom: zone for nom, zone, _, _ in SEMAINE_APPAREILS}
+SEMAINE_ECHELLES = {nom: echelle for nom, _, echelle, _ in SEMAINE_APPAREILS}
+SEMAINE_POIDS = np.array([poids for *_, poids in SEMAINE_APPAREILS], dtype=float)
+
+# Les clés d'échelle (ci-dessus) et la variable qu'elles modulent.
+ECHELLES = dict(conn="nb_connexions_source", ports="nb_ports_distincts",
+                dest="nb_adresses_dest", duree="duree_moyenne_s", octets="octets_moyens",
+                syn="ratio_syn_ack", dns="entropie_dns", iat="intervalle_moyen_ms",
+                pays="nb_pays", deb="debit_sortant_kbps")
+VAR_SEMAINE = [ECHELLES[k] for k in ("conn", "ports", "dest", "duree", "octets", "syn",
+                                     "dns", "iat", "pays", "deb")] + ["nb_requetes_ntp"]
+
+# Le plan d'incident. `facteurs` multiplie des colonnes — les trois premiers événements
+# reprennent les profils d'`ids.csv`, donc le classifieur les reconnaît. `volume`
+# multiplie la loi volumétrique SANS toucher aux colonnes : c'est ainsi qu'une fuite
+# reste invisible en classification supervisée et flagrante sur les résidus.
+PLAN_SEMAINE = [
+    dict(etiquette="sauvegarde_legitime", libelle="sauvegarde planifiee",
+         jours=[0, 1, 2, 3, 4, 5, 6], debut="03:00:00", duree_min=25, effectif=420,
+         appareils=["serveur-messagerie", "passerelle-vlan10"],
+         facteurs=dict(debit_sortant_kbps=1.8, duree_moyenne_s=2.0,
+                       nb_connexions_source=0.9), volume=2.4),
+    dict(etiquette="scan_interne", libelle="balayage de ports interne",
+         jours=[4], debut="02:10:00", duree_min=40, effectif=700,
+         appareils=["poste-compta"], facteurs=IDS_PROFILS["scan"], volume=0.6),
+    dict(etiquette="botnet_ddos", libelle="rafale botnet sur la video",
+         jours=[6], debut="08:30:00", duree_min=45, effectif=520,
+         appareils=["cam-entree", "cam-parking"], facteurs=IDS_PROFILS["ddos_syn"],
+         volume=1.3),
+    dict(etiquette="exfiltration_dns", libelle="exfiltration par dns",
+         jours=[1, 2, 3, 4, 5, 6], debut="23:00:00", duree_min=30, effectif=342,
+         appareils=["poste-juridique"], facteurs=IDS_PROFILS["exfiltration"], volume=3.2),
+    dict(etiquette="variante_inconnue", libelle="versement nocturne non etiquete",
+         jours=[4, 5, 6], debut="03:06:00", duree_min=18, effectif=261,
+         appareils=["badge-ateliers"],
+         facteurs=dict(debit_sortant_kbps=1.15, nb_connexions_source=1.1), volume=2.6),
+]
+
+
+def _bloc_variables(rng, n, appareils, h, facteurs, facteur_volume):
+    """Les onze variables d'`ids.csv` et le volume sortant, pour un bloc de n lignes.
+
+    `appareils` et `h` sont des tableaux de longueur n : l'échelle vient de la ligne,
+    pas du bloc, ce qui permet de mélanger plusieurs appareils dans un même événement.
+    """
+    e = {cle: np.array([SEMAINE_ECHELLES[a].get(cle, 1.0) for a in appareils])
+         for cle in ECHELLES}
+    a = np.maximum(PROFIL_HORAIRE[pd.DatetimeIndex(h).hour], 0.25)
+    c = {
+        "nb_connexions_source": rng.lognormal(1.6, 0.55, n) * e["conn"] * a,
+        "nb_ports_distincts": rng.poisson(2.4 * e["ports"], n) + 1.0,
+        "nb_adresses_dest": (rng.poisson(1.6 * e["dest"], n) + 1.0) * np.maximum(a, 0.6),
+        "duree_moyenne_s": rng.lognormal(1.9, 0.70, n) * e["duree"],
+        "octets_moyens": rng.lognormal(7.6, 0.80, n) * e["octets"],
+        "ratio_syn_ack": rng.gamma(1.4, 0.45, n) * e["syn"],
+        "entropie_dns": rng.normal(2.1, 0.35, n) * e["dns"],
+        "intervalle_moyen_ms": rng.lognormal(4.2, 0.60, n) / a ** 0.4,
+        "nb_pays": rng.poisson(1.8 * e["pays"], n) + 1.0,
+        "debit_sortant_kbps": rng.lognormal(3.1, 0.90, n) * e["deb"] * a,
+        "nb_requetes_ntp": rng.normal(40.0, 12.0, n),
+    }
+    for cle, coef in facteurs.items():
+        # Comme dans `ids.csv` : le facteur s'accompagne d'un bruit propre, sinon la
+        # classe serait séparée exactement et l'exercice deviendrait une formalité.
+        c[cle] = c[cle] * coef * np.exp(rng.normal(0.0, 0.45, n))
+    loi = (9000.0 + 210.0 * c["debit_sortant_kbps"] + 1100.0 * c["duree_moyenne_s"]
+           + 2.2 * c["octets_moyens"] + 700.0 * c["nb_connexions_source"]
+           + 0.0 * c["nb_requetes_ntp"] + rng.normal(0.0, 3000.0, n))
+    c["octets_sortants"] = np.maximum(loi, 200.0) * facteur_volume
+    return c
+
+
+def _horodatages_benins(rng, n, t0):
+    """Des instants tirés selon le rythme du site : peu de flux la nuit, moins le week-end."""
+    jours = rng.integers(0, SEMAINE_JOURS, n)
+    prof = np.repeat(PROFIL_HORAIRE[None, :].astype(float), SEMAINE_JOURS, axis=0)
+    prof[5:] *= FACTEUR_WEEKEND
+    heures = np.empty(n, dtype=int)
+    for j in range(SEMAINE_JOURS):
+        m = jours == j
+        if m.any():
+            heures[m] = rng.choice(24, size=int(m.sum()), p=prof[j] / prof[j].sum())
+    secondes = jours * 86400 + heures * 3600 + rng.uniform(0.0, 3600.0, n)
+    return t0 + pd.to_timedelta(secondes, unit="s")
+
+
+def generer_semaine():
+    """Une semaine de flux d'un site tertiaire, sans étiquette : le ticket à traiter."""
+    rng = np.random.default_rng(SEMAINE_SEED)
+    t0 = pd.Timestamp(SEMAINE_T0)
+    noms = np.array([nom for nom, _, _, _ in SEMAINE_APPAREILS])
+    poids = SEMAINE_POIDS / SEMAINE_POIDS.sum()
+    morceaux = []
+
+    n_benin = SEMAINE_LIGNES - sum(plan["effectif"] for plan in PLAN_SEMAINE)
+    h = _horodatages_benins(rng, n_benin, t0)
+    appareils = rng.choice(noms, n_benin, p=poids)
+    bloc = pd.DataFrame({"horodatage": h, "appareil": appareils,
+                         "etiquette": "benin", "evenement": "trafic habituel"})
+    for cle, vals in _bloc_variables(rng, n_benin, appareils, h, {}, 1.0).items():
+        bloc[cle] = vals
+    morceaux.append(bloc)
+
+    for plan in PLAN_SEMAINE:
+        rep = np.full(len(plan["jours"]), plan["effectif"] // len(plan["jours"]))
+        rep[:plan["effectif"] % len(plan["jours"])] += 1
+        h = []
+        for jour, nombre in zip(plan["jours"], rep):
+            depart = t0 + pd.Timedelta(days=int(jour)) + pd.Timedelta(plan["debut"])
+            h.append(depart + pd.to_timedelta(
+                rng.uniform(0.0, plan["duree_min"] * 60.0, int(nombre)), unit="s"))
+        h = pd.to_datetime(np.concatenate(h))
+        appareils = rng.choice(np.array(plan["appareils"]), len(h))
+        bloc = pd.DataFrame({"horodatage": h, "appareil": appareils,
+                             "etiquette": plan["etiquette"], "evenement": plan["libelle"]})
+        for cle, vals in _bloc_variables(rng, len(h), appareils, h,
+                                         plan["facteurs"], plan["volume"]).items():
+            bloc[cle] = vals
+        morceaux.append(bloc)
+
+    df = pd.concat(morceaux, ignore_index=True)
+    df = df.sort_values("horodatage", kind="mergesort").reset_index(drop=True)
+    df["zone"] = df["appareil"].map(SEMAINE_ZONES)
+    df.insert(0, "flux_id", np.arange(len(df)))
+    vrais = df[["flux_id", "horodatage", "appareil", "etiquette", "evenement"]].copy()
+    df = df.drop(columns=["etiquette", "evenement"])
+    df = df[["flux_id", "horodatage", "appareil", "zone"] + VAR_SEMAINE
+            + ["octets_sortants"]]
+    for c in VAR_SEMAINE:
+        df[c] = df[c].round(4)
+    df["octets_sortants"] = df["octets_sortants"].round(1)
+    return df, vrais
+
+
 if __name__ == "__main__":
     import sys
 
-    # Sans argument : les quatre fichiers. Avec argument : seulement ceux demandés,
-    # par exemple `python generer_donnees.py ids` pour l'exercice 1 (2 s au lieu de 25).
-    viser = set(sys.argv[1:]) or {"flux", "debit", "ids"}
+    # Sans argument : tous les fichiers. Avec argument : seulement ceux demandés, par
+    # exemple `python generer_donnees.py ids` pour l'exercice 1 (2 s au lieu de 25).
+    viser = set(sys.argv[1:]) or {"flux", "debit", "ids", "semaine"}
     DOSSIER_DATA.mkdir(exist_ok=True)
 
     if "flux" in viser:
@@ -355,3 +531,17 @@ if __name__ == "__main__":
         print(f"ids.csv        : {len(ids):>6} lignes x {len(ids.columns)} colonnes")
         print("\nids.csv — classes x parts :")
         print(pd.crosstab(ids["classe"], ids["part"]).to_string())
+    if "semaine" in viser:
+        semaine, vrais = generer_semaine()
+        semaine.to_csv(DOSSIER_DATA / "semaine_incident.csv", index=False)
+        # Pas de fichier d'etiquettes sur le disque : la simulation est notee, et un
+        # fichier oublie dans data/ se telecharge aussi vite qu'un notebook. Le corrige
+        # recalcule `vrais` en memory (generer_donnees.generer_semaine, graine fixe).
+        print(f"semaine_incident.csv : {len(semaine):>6} lignes "
+              f"x {len(semaine.columns)} colonnes")
+        print(f"fenêtre : {semaine.horodatage.min()} à {semaine.horodatage.max()}")
+        print("\nétiquettes cachées (ne pas distribuer) :")
+        print(vrais["etiquette"].value_counts().to_string())
+        print("\nvolume sortant par étiquette (Mo) :")
+        v = semaine.merge(vrais[["flux_id", "etiquette"]], on="flux_id")
+        print((v.groupby("etiquette")["octets_sortants"].sum() / 1e6).round(1).to_string())

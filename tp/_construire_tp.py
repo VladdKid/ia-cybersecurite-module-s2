@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Fabrique les quatre notebooks d'exercices du TP, à partir de `_fabricant/x*.py`.
+"""Fabrique les notebooks du TP, à partir de `_fabricant/x*.py` et `s_simulation.py`.
 
-Usage :  python _construire_tp.py
+Usage :  python _construire_tp.py                  # les dix, sans leurs sorties
+         python _construire_tp.py simulation       # la simulation seulement
 
 Chaque exercice existe en deux versions, **une pour les étudiants (à trous) et une
 corrigée**, et un seul fichier fait office de version locale et de version Colab : la
 cellule de démarrage détecte où elle tourne. Attention : cette écriture repart de zéro et
 **perd les sorties exécutées** des corrigés. Pour ne changer que le texte d'un notebook déjà
-exécuté, utilisez `_reporter_texte.py`.
+exécuté, utilisez `_reporter_texte.py` ; pour ne reconstruire qu'un notebook, passez un mot
+de son nom.
 """
 
 import sys
@@ -18,6 +20,7 @@ sys.path.insert(0, str(RACINE / "_fabricant"))
 
 from _spec import assembler, code, code_etudiant, ecrire, md  # noqa: E402
 import x1_classification, x2_regression, x3_clustering, x4_reseau  # noqa: E402
+import s_simulation  # noqa: E402
 
 DEPOT = "https://github.com/VladdKid/ia-cybersecurite-module-s2"
 BRUTE = f"{DEPOT}/tree/main/tp"
@@ -30,7 +33,8 @@ REGLES = """
    `generer_donnees.py` depuis le dépôt et **simule les données sur place**. Aucun jeu réel
    n'est téléchargé, tout reste calculé localement.
 2. Exécutez **cellule par cellule, dans l'ordre** : chaque exercice réutilise les variables
-   de la précédente. Un bloc `### Exercice n · ...` contient du code à trous : remplacez les
+   de la précédente. Un bloc `### Exercice n · ...` (ou `### Étape S… · ...` dans la
+   simulation) contient du code à trous : remplacez les
    `...`. `À COMPLÉTER` = il reste des `...` ; `[OK] exercice n` = c'est juste ;
    `VARIABLE MANQUANTE` = rejouez la cellule d'avant.
 3. Les indices sont dans l'énoncé. Ouvrez-les après une tentative, pas avant.
@@ -97,6 +101,11 @@ else:  # runtime Colab : le disque est vide, on récupère le strict nécessaire
 ]
 
 
+def prologue(exo_spec):
+    """Le bloc d'ouverture : le budget par défaut, ou celui propre à la simulation."""
+    return [exo_spec.get("entree", PROLOGUE[0])] + PROLOGUE[1:]
+
+
 def demarrage(donnees):
     """Cellules communes à tous les exercices, exécutées après le repérage du dossier."""
     liste = ", ".join(f"{nom!r}" for nom in donnees)
@@ -118,7 +127,8 @@ from sklearn.exceptions import ConvergenceWarning
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
 NECESSAIRES = [%s]          # les jeux que CET exercice charge
-FICHIERS = {"flux": ["flux_iot", "verite_test"], "debit": ["debit"], "ids": ["ids"]}
+FICHIERS = {"flux": ["flux_iot", "verite_test"], "debit": ["debit"], "ids": ["ids"],
+            "semaine": ["semaine_incident"]}
 manquants = [f for nom in NECESSAIRES for f in FICHIERS[nom]
              if not Path("data", f + ".csv").exists()]
 if manquants:                     # le nom du jeu ne vaut pas le nom du fichier
@@ -235,12 +245,46 @@ EXERCICES = [
                "sont les mêmes — il n'y a pas de seuil correct, pas de modèle gratuit, pas de "
                "métrique sans protocole."),
     ),
+    dict(
+        nom="simulation_incident",
+        titre="# Simulation · Dossier « Les Atriers » : un outil de réponse à incident",
+        sous_titre=("**Master Cybersecurité · séance S3 · travail en binôme · 3 h 30 · "
+                    "clustering + classification + régression sur "
+                    "`data/semaine_incident.csv`**\n\n"
+                    "Plus un exercice par modèle : un dossier à traiter. Le client laisse une "
+                    "semaine de journaux de flux **sans aucune étiquette** et trois "
+                    "questions. Les trois modèles du TP deviennent les trois capteurs d'un "
+                    "même outil, et un cinquième axe du barème apparaît — la décision."),
+        donnees=["semaine", "ids"],
+        corps=s_simulation.CELLULES,
+        entree=md("""
+## Démarrer
+
+**Budget de la séance : 3 h 30 en binôme, pauses comprises.** Une seule semaine de données,
+`data/semaine_incident.csv`, et deux livrables : la fonction `triage(df)` et un rapport
+d'une page. Les cartes événement s'ouvrent à l'heure annoncée, pas quand vous les voyez.
+
+| étape | maillon | durée | carte à ouvrir |
+| --- | --- | --- | --- |
+| 0 · le ticket | prise en charge | 15 min | — |
+| 1 · structurer l'inconnu | clustering | 45 min | T+35 |
+| 2 · nommer ce qu'on a vu | classification | 50 min | T+85 |
+| 3 · chiffrer le volume | régression | 40 min | T+120 |
+| 4 · brancher et rédiger | l'outil | 30 min | T+165 |
+
+Ouvrez le dépôt {dépôt} : la simulation est `tp/simulation_incident.ipynb`. Les fichiers
+préfixés `_` et le dossier `_fabricant/` sont réservés à l'enseignant.
+""".format(dépôt=BRUTE)),
+        cloture=False,
+    ),
 ]
 
 CIBLES = []
 for exo_spec in EXERCICES:
-    corps = PROLOGUE + demarrage(exo_spec["donnees"]) + exo_spec["corps"] + [
-        rendu(exo_spec["nom"], dict(tableaux=exo_spec["tableau"], suite=exo_spec["suite"]))]
+    corps = prologue(exo_spec) + demarrage(exo_spec["donnees"]) + exo_spec["corps"]
+    if "cloture" not in exo_spec:      # la simulation porte sa propre clôture
+        corps += [rendu(exo_spec["nom"], dict(tableaux=exo_spec["tableau"],
+                                               suite=exo_spec["suite"]))]
     CIBLES.append(dict(mode="etudiant", nom=f"{exo_spec['nom']}.ipynb",
                        titre=exo_spec["titre"], sous_titre=exo_spec["sous_titre"],
                        avertissement=AVERTISSEMENT_ETUDIANT, corps=corps))
@@ -249,7 +293,15 @@ for exo_spec in EXERCICES:
                        avertissement=AVERTISSEMENT_CORRIGE, corps=corps))
 
 if __name__ == "__main__":
+    import sys
+
+    # Sans argument : tout réécrire, ce qui efface les sorties exécutées des corrigés. Avec
+    # un mot du nom — `python _construire_tp.py simulation` — on ne touche qu'à ce fichier,
+    # les sept autres notebooks gardent leurs sorties.
+    viser = set(sys.argv[1:])
     for cible in CIBLES:
+        if viser and not any(v in cible["nom"] for v in viser):
+            continue
         nb = assembler(cible["corps"], cible["mode"], cible["titre"], cible["sous_titre"],
                        cible["avertissement"])
         ecrire(nb, RACINE / cible["nom"])

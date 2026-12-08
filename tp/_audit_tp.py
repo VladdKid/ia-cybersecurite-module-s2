@@ -20,8 +20,8 @@ import nbformat as nbf  # noqa: E402
 
 from _construire_tp import CIBLES  # noqa: E402
 
-VERIF = re.compile(r'O\.verif\("([\d.]+)"')
-OK = re.compile(r"\[OK\] exercice ([\d.]+)")
+VERIF = re.compile(r'O\.verif(?:_etape)?\("([\w.]+)"')
+OK = re.compile(r"\[OK\] (?:exercice|étape) ([\w.]+)")
 
 
 def sources(corps, mode):
@@ -33,16 +33,24 @@ def sources(corps, mode):
         elif genre == "code_e":
             if mode == "etudiant":
                 out.append((False, contenu))
+        elif genre == "code_c":
+            if mode == "corrige":
+                out.append((False, contenu))
         elif genre == "exo":
             out.append((True, contenu["corrig"] if mode == "corrige" else contenu["vide"]))
     return out
+
+
+def _ordre(ident):
+    """Trie `1.10` après `1.9`, et laisse passer les identifiants d'étape (`S2.1`)."""
+    return [(0, int(p)) if p.isdigit() else (1, p) for p in ident.split(".")]
 
 
 def attendu(corps):
     ids = set()
     for _, s in sources(corps, "corrige"):
         ids.update(VERIF.findall(s))
-    return sorted(ids, key=lambda x: [int(p) for p in x.split(".")])
+    return sorted(ids, key=_ordre)
 
 
 def audit_corrige(chemin, attendu_ids):
@@ -67,8 +75,11 @@ def audit_etudiant(chemin, chemin_corrige, corps):
     """La version à trous doit coller à la description : mêmes cellules, trous préservés."""
     etu, cor = (nbf.read(p, as_version=4) for p in (chemin, chemin_corrige))
     pb = []
-    if len(etu.cells) != len(cor.cells) + 1:
-        pb.append(f"{len(etu.cells)} cellules, attendu {len(cor.cells) + 1}")
+    # Le corrigé porte ses cellules réservées à l'enseignant (`code_c`) : elles
+    # n'existent pas côté étudiants, qui ont en revanche l'accroche `O.accroche_todo()`.
+    reservees = sum(1 for genre, _ in corps if genre == "code_c")
+    if len(etu.cells) != len(cor.cells) + 1 - reservees:
+        pb.append(f"{len(etu.cells)} cellules, attendu {len(cor.cells) + 1 - reservees}")
     codes = [c for c in etu.cells if c.cell_type == "code"]
     attends = sources(corps, "etudiant")
     if len(codes) != len(attends):

@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """Exécute les notebooks corrigés et réécrit leurs sorties dans le fichier.
 
-Usage :  python _executer_corrige.py                 # les quatre
+Usage :  python _executer_corrige.py                 # les cinq
          python _executer_corrige.py 2               # l'exercice 2 seulement
+         python _executer_corrige.py simulation      # la simulation seulement
 
 Après un `_construire_tp.py` (qui perd les sorties), c'est ce script qui les remet : les
 chiffres cités dans les README viennent de là, pas d'un calcul à la main.
@@ -24,8 +25,8 @@ if __name__ == "__main__":
     for cible in CIBLES:
         if cible["mode"] != "corrige":
             continue
-        numero = cible["nom"].split("_")[1]
-        if viser and numero not in viser:
+        # `4` cible l'exercice 4, `simulation` la simulation : on filtre sur le nom.
+        if viser and not any(v in cible["nom"] for v in viser):
             continue
         chemin = RACINE / cible["nom"]
         nb = nbf.read(chemin, as_version=4)

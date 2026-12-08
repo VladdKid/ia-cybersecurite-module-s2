@@ -1,7 +1,8 @@
 # Introduction à l'IA pour la cybersécurité
 
-Supports d'un module de Master 2 Cybersécurité : un diaporama progressif + quatre travaux
-pratiques sur Jupyter, un par modèle. **Séance 2 sur 4 · 38 pages · 5 h 30 de TP.**
+Supports d'un module de Master 2 Cybersécurité : un diaporama progressif, quatre travaux
+pratiques sur Jupyter (un par modèle) et une simulation d'entreprise qui les assemble.
+**Séance 2 sur 4 · 38 pages · 5 h 30 de TP · puis séance 3 · 3 h 30 de simulation.**
 
 | Élément | Chemin |
 | --- | --- |
@@ -9,6 +10,7 @@ pratiques sur Jupyter, un par modèle. **Séance 2 sur 4 · 38 pages · 5 h 30 d
 | Sources des figures (matplotlib) | `figures/` — `python figures/figs_a.py`, `figs_b.py`, `figs_c.py`, `figs_e.py` |
 | Quatre notebooks à compléter (étudiants) | `tp/exercice_1_classification.ipynb`, `exercice_2_regression.ipynb`, `exercice_3_clustering.ipynb`, `exercice_4_reseau.ipynb` |
 | Quatre corrigés exécutés (enseignant) | les mêmes, suffixés `_corrige.ipynb` |
+| Simulation d'entreprise (séance S3) | `tp/simulation_incident.ipynb` et `tp/simulation_incident_corrige.ipynb` |
 | Données, consignes, barème et notes de séance | `tp/README.md` |
 | Générateur de données | `tp/generer_donnees.py` (graine `SEED = 2026`) |
 
@@ -30,6 +32,27 @@ Les quatre exercices partagent le même geste : **la question, l'équation, la m
 limite**. Deux modèles comparent sur la **même table** (`ids.csv`) pour l'exercice 1 et
 l'exercice 4, afin que forêt contre réseau soit une mesure et pas une opinion.
 
+## La simulation — séance S3
+
+`tp/simulation_incident.ipynb` : les trois modèles du TP deviennent les trois capteurs d'un même
+outil de réponse à incident. Le client laisse une semaine de journaux de flux **sans aucune
+étiquette** et trois questions ; l'équipe construit `triage(df)`, exporte ses alertes et rédige un
+rapport d'une page. Clustering pour structurer l'inconnu, classification entraînée sur le corpus
+historique `ids.csv` puis transférée, régression en ligne de base prédictive dont le résidu
+signale les fenêtres qui dépassent le hasard. Un cinquième axe du barème apparaît : la décision.
+
+| étape | maillon | durée |
+| --- | --- | --- |
+| 0 · le ticket | périmètre et prise en charge | 15 min |
+| 1 · structurer l'inconnu | clustering | 45 min |
+| 2 · nommer ce qu'on a vu | classification | 50 min |
+| 3 · chiffrer le volume | régression | 40 min |
+| 4 · brancher et rédiger | l'outil et le rapport | 30 min |
+
+Les étiquettes de la semaine ne sont jamais écrites sur le disque : elles sont recalculées à la
+graine par une fonction réservée à l'enseignant, et la cellule de correction qui les croise avec
+les alertes n'existe que dans le corrigé.
+
 ## Contenu des notebooks
 
 1. **Classification** — 12 000 connexions, 5 classes, 11 variables ; plancher 0,750, matrice
@@ -41,6 +64,8 @@ l'exercice 4, afin que forêt contre réseau soit une mesure et pas une opinion.
    fin seulement.
 4. **Deep learning** — un neurone entraîné à la main (descente de gradient comprise), compte de
    paramètres, MLP sur la table de l'exercice 1, courbes d'apprentissage forêt / réseau.
+5. **Simulation** — 15 000 flux sur sept jours, 12 appareils, aucune étiquette ; les trois
+   familles de modèles croisées dans `triage(df)`, un export d'alertes et un rapport d'une page.
 
 ## Démarrer
 
@@ -54,6 +79,7 @@ Colab : la cellule de démarrage détecte l'environnement, récupère `outils.py
 | 2 · régression | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_2_regression.ipynb) |
 | 3 · clustering | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_3_clustering.ipynb) |
 | 4 · réseau | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/exercice_4_reseau.ipynb) |
+| simulation (séance S3) | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/simulation_incident.ipynb) |
 
 **Sur votre poste.**
 
@@ -75,6 +101,11 @@ découpage chronologique `DStrn` / `DSopt` / `DStest` (Meidan et al., arXiv:1805
 scénario reprend des rafales de type Mirai et Bashlite en fin de série. Les chiffres affichés
 décrivent ce jeu simulé : ils ne reproduisent aucune mesure réelle et ne remplacent pas un jeu
 publié.
+
+La semaine d'incident (`tp/data/semaine_incident.csv`, 15 000 × 16) est le seul jeu livré **sans
+fichier de vérité** : ses onze variables sont celles d'`ids.csv`, ce qui rend le transfert du
+classifieur légitime, mais ses étiquettes ne sont jamais écrites sur le disque — elles sont
+recalculées à la graine par une fonction réservée à l'enseignant.
 
 ## Références
 
