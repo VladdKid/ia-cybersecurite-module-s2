@@ -274,6 +274,11 @@ d'une page. Les cartes événement s'ouvrent à l'heure annoncée, pas quand vou
 
 Ouvrez le dépôt {dépôt} : la simulation est `tp/simulation_incident.ipynb`. Les fichiers
 préfixés `_` et le dossier `_fabricant/` sont réservés à l'enseignant.
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/VladdKid/ia-cybersecurite-module-s2/blob/main/tp/simulation_incident.ipynb)
+
+Rien à installer : le runtime récupère `outils.py` et `generer_donnees.py` depuis le dépôt et
+simule la semaine sur place. Sur votre poste, le même fichier lit `data/`.
 """.format(dépôt=BRUTE)),
         cloture=False,
     ),
